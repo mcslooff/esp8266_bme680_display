@@ -24,6 +24,7 @@ class AsyncMqttClient {
   int subscribeCalls = 0;
   size_t declaredSize = 0;
   std::string username, password, broker, topic, payload, listenerTopic;
+  std::string clientId = "esp8266-abc123";
   uint16_t port = 0;
   uint16_t keepAlive = 0;
   uint8_t qos = 255;
@@ -31,6 +32,12 @@ class AsyncMqttClient {
   std::function<void(AsyncMqttClientDisconnectReason)> disconnected;
 
   bool connected() const { return isConnected; }
+  const char* getClientId() const { return clientId.c_str(); }
+  AsyncMqttClient& setClientId(const char* value) {
+    assert(value);
+    clientId = value;
+    return *this;
+  }
   AsyncMqttClient& setKeepAlive(uint16_t seconds) {
     keepAlive = seconds;
     return *this;

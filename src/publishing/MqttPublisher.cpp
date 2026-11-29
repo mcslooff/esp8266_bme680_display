@@ -1,9 +1,10 @@
 #include "MqttPublisher.h"
+#include "../config/MqttSettings.h"
 #include <ESP8266WiFi.h>
 #include <string.h>
 
 MqttPublisher::MqttPublisher(AsyncMqttClient& client, const MqttConfiguration& cfg, Logger& log)
-    : client_(client), cfg_(cfg), log_(log) {
+    : client_(client), cfg_(cfg), log_(log), defaultClientId_(client.getClientId()) {
   client_.setKeepAlive(60);  // Preserve the previous client's keep-alive interval.
   // ESP8266 callbacks run cooperatively. Defer logging and retry scheduling to
   // update(), and never start another connection from a network callback.
@@ -92,6 +93,7 @@ void MqttPublisher::update(uint32_t now) {
   if (retryScheduled_ && uint32_t(now - retryStartedAt_) < retryDelay_) return;
 
   client_.setServer(cfg_.broker, cfg_.port);
+  client_.setClientId(cfg_.clientId[0] ? cfg_.clientId : defaultClientId_.c_str());
   client_.setCredentials(cfg_.username[0] ? cfg_.username : nullptr,
                          cfg_.username[0] ? cfg_.password : nullptr);
   state_ = State::Connecting;
@@ -108,7 +110,7 @@ void MqttPublisher::update(uint32_t now) {
 
 bool MqttPublisher::publish(const String& payload) {
   // Publishing never attempts a connection or waits for recovery.
-  if (!client_.connected()) return false;
+  if (!client_.connected() || !isConcreteMqttTopic(cfg_.producerTopic)) return false;
 
   // The async library copies the whole packet. Keep headroom for WiFi/HTTP
   // rather than allowing buffered replay to consume the ESP8266's small heap.

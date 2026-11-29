@@ -32,6 +32,8 @@ binary="$workdir/publishing-test"
   -I tests/host/stubs \
   tests/host/publishing_test.cpp tests/host/http_replay_test.cpp tests/host/serializer_test.cpp \
   tests/host/filesystem_test.cpp tests/host/ipv4_parser_test.cpp \
+  tests/host/config_test.cpp tests/host/mqtt_settings_test.cpp \
+  src/config/ConfigManager.cpp src/config/MqttSettings.cpp \
   tests/host/sensor_test.cpp src/sensor/BME680Sensor.cpp \
   src/publishing/Publisher.cpp src/publishing/MqttPublisher.cpp \
   src/publishing/HttpPublisher.cpp src/publishing/BufferedPublisher.cpp \

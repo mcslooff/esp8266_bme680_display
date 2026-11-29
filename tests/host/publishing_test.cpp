@@ -264,6 +264,10 @@ void bufferingAndSuccessRules() {
 }
 
 int main() {
+  extern void configTests();
+  configTests();
+  extern void mqttSettingsTests();
+  mqttSettingsTests();
   extern void filesystemTests();
   filesystemTests();
   extern void ipv4ParserTests();

@@ -11,11 +11,19 @@ def invalid_number(value):
 
 def check(path):
     fixtures = {}
+    mqtt = None
     for line in Path(path).read_text().splitlines():
+        if line.startswith("MQTT_SETTINGS_CONTRACT "):
+            mqtt = json.loads(line.split(" ", 1)[1])
         if line.startswith("SERIALIZER_"):
             name, payload = line.split(" ", 1)
             fixtures[name] = json.loads(payload, parse_constant=invalid_number)
     assert set(fixtures) == {"SERIALIZER_CONTRACT", "SERIALIZER_DISABLED", "SERIALIZER_SELECTED"}
+    assert mqtt is not None
+    assert mqtt["mqttClientId"] == "device-test:v1"
+    assert mqtt["mqttPublishTopic"] == "sensors/" + "d" * 64 + "/measur"
+    assert mqtt["mqttListenerTopic"] == "" and mqtt["mqttPassword"] == ""
+    assert mqtt["mqttUsername"] == "device-test" and mqtt["mqttPort"] == 1883
     data = fixtures["SERIALIZER_CONTRACT"]
     assert set(data) == {"timestamp", "station", "measurement"}
     assert data["timestamp"] == 123456
