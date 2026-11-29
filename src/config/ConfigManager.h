@@ -5,7 +5,9 @@
 #define MAX_PWD_LENGTH 64
 #define MAX_USR_LENGTH 100
 #define MAX_URL_LENGTH 200
-#define MAX_TOPIC_LENGTH 20
+#define MAX_TOPIC_LENGTH 80
+// Up to 99 username bytes, ":v", twenty generation digits, and the terminator.
+#define MAX_MQTT_CLIENT_ID_LENGTH (MAX_USR_LENGTH + 22)
 
 struct PowerConfig {
   bool deepSleepEnabled = false;
@@ -46,6 +48,7 @@ struct MqttConfiguration {
   char listenerTopic[MAX_TOPIC_LENGTH] = "";
   char username[MAX_USR_LENGTH] = "";
   char password[MAX_PWD_LENGTH] = "";
+  char clientId[MAX_MQTT_CLIENT_ID_LENGTH] = "";
 };
 
 struct NtpConfiguration {
@@ -80,10 +83,11 @@ class ConfigManager {
  public:
   static constexpr size_t EEPROM_SIZE = 2084;
   static constexpr uint32_t MAGIC = 0x32434D45UL;  // EMC2
-  static constexpr uint16_t VERSION = 3;
+  static constexpr uint16_t VERSION = 4;
   void begin();
   bool load(AppConfig& cfg);
   bool save(const AppConfig& cfg);
+  bool wasMigrated() const { return migrated_; }
   void factoryDefaults(AppConfig& cfg) const { cfg = AppConfig{}; }
 
  private:
@@ -94,6 +98,9 @@ class ConfigManager {
     uint32_t crc;
     uint32_t bootCounter;
   };
-  static constexpr int CONFIG_OFFSET = 16;
+  static constexpr size_t CONFIG_OFFSET = 16;
+  static_assert(sizeof(Header) == CONFIG_OFFSET, "EEPROM header layout changed");
+  static_assert(CONFIG_OFFSET + sizeof(AppConfig) <= EEPROM_SIZE, "Configuration exceeds EEPROM");
+  bool migrated_ = false;
   uint32_t crc32(const uint8_t* data, size_t len) const;
 };

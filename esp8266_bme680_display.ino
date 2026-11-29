@@ -6,6 +6,8 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include <time.h>
+#include <memory>
+#include <new>
 #include <EEPROM.h>
 #include <FS.h>
 #include <ESP8266WiFi.h>
@@ -16,6 +18,7 @@
 #include <AsyncMqttClient.h>
 
 #include "src/config/ConfigManager.h"
+#include "src/config/MqttSettings.h"
 #include "src/model/Measurement.h"
 #include "src/storage/MeasurementStore.h"
 #include "src/storage/MeasurementFilesystem.h"
@@ -105,118 +108,127 @@ static bool checkbox(String fieldName) {
   }
 }
 
+static bool readMqttSettings(MqttConfiguration& cfg) {
+  MqttSettingsUpdate update(cfg);
+  if (server.hasArg("mqttBrokerAddress")) update.broker(server.arg("mqttBrokerAddress"));
+  if (server.hasArg("mqttPort")) update.port(server.arg("mqttPort"));
+  if (server.hasArg("mqttUsername")) update.username(server.arg("mqttUsername"));
+  if (server.hasArg("mqttPassword")) update.password(server.arg("mqttPassword"));
+  if (server.hasArg("mqttClientId")) update.clientId(server.arg("mqttClientId"));
+  if (server.hasArg("mqttPublishTopic")) update.producerTopic(server.arg("mqttPublishTopic"));
+  if (server.hasArg("mqttListenerTopic")) update.listenerTopic(server.arg("mqttListenerTopic"));
+  return update.applyTo(cfg);
+}
+
 static void handleRoot() {
   if (!auth()) return;
   if (server.method() == HTTP_POST) {
-    if (server.hasArg("mode")) safeCopy(config.mode, sizeof(config.mode), server.arg("mode"));
+    std::unique_ptr<AppConfig> pending(new (std::nothrow) AppConfig(config));
+    if (!pending) {
+      server.send(503, "text/plain", "Not enough memory to stage settings");
+      return;
+    }
+    AppConfig& updated = *pending;
+    if (!readMqttSettings(updated.mqtt)) {
+      server.send(400, "text/plain",
+                  "Invalid MQTT settings: check lengths, port, concrete topic and matching "
+                  "username/client ID/new password. Home Monitor requires an empty listener.");
+      return;
+    }
+    if (server.hasArg("mode")) safeCopy(updated.mode, sizeof(updated.mode), server.arg("mode"));
 
     if (server.hasArg("accessPointSSID"))
-      safeCopy(config.accessPoint.SSID, sizeof(config.accessPoint.SSID),
+      safeCopy(updated.accessPoint.SSID, sizeof(updated.accessPoint.SSID),
                server.arg("accessPointSSID"));
     if (server.hasArg("accessPointPassword") && !server.arg("accessPointPassword").isEmpty())
-      safeCopy(config.accessPoint.password, sizeof(config.accessPoint.password),
+      safeCopy(updated.accessPoint.password, sizeof(updated.accessPoint.password),
                server.arg("accessPointPassword"));
     if (server.hasArg("accessPointIPAddress"))
-      parseIPv4(server.arg("accessPointIPAddress"), config.accessPoint.IP);
+      parseIPv4(server.arg("accessPointIPAddress"), updated.accessPoint.IP);
 
     if (server.hasArg("stationSSID"))
-      safeCopy(config.station.SSID, sizeof(config.station.SSID), server.arg("stationSSID"));
+      safeCopy(updated.station.SSID, sizeof(updated.station.SSID), server.arg("stationSSID"));
     if (server.hasArg("stationPassword") && !server.arg("stationPassword").isEmpty())
-      safeCopy(config.station.password, sizeof(config.station.password),
+      safeCopy(updated.station.password, sizeof(updated.station.password),
                server.arg("stationPassword"));
     if (server.hasArg("stationHostname"))
-      safeCopy(config.station.hostname, sizeof(config.station.hostname),
+      safeCopy(updated.station.hostname, sizeof(updated.station.hostname),
                server.arg("stationHostname"));
 
     if (server.hasArg("requireAuthentication")) {
-      config.server.requireAuthentication = server.arg("requireAuthentication") == "on";
+      updated.server.requireAuthentication = server.arg("requireAuthentication") == "on";
     } else {
-      config.server.requireAuthentication = false;
+      updated.server.requireAuthentication = false;
     }
     if (server.hasArg("authenticationUsername"))
-      safeCopy(config.server.username, sizeof(config.server.username),
+      safeCopy(updated.server.username, sizeof(updated.server.username),
                server.arg("authenticationUsername"));
     if (server.hasArg("authenticationPassword") && !server.arg("authenticationPassword").isEmpty())
-      safeCopy(config.server.password, sizeof(config.server.password),
+      safeCopy(updated.server.password, sizeof(updated.server.password),
                server.arg("authenticationPassword"));
 
     if (server.hasArg("publishHttpPost")) {
-      config.measurement.publishHttp = server.arg("publishHttpPost") == "on";
+      updated.measurement.publishHttp = server.arg("publishHttpPost") == "on";
     } else {
-      config.measurement.publishHttp = false;
+      updated.measurement.publishHttp = false;
     }
     if (server.hasArg("publishMqtt")) {
-      config.measurement.publishMqtt = server.arg("publishMqtt") == "on";
+      updated.measurement.publishMqtt = server.arg("publishMqtt") == "on";
     } else {
-      config.measurement.publishMqtt = false;
+      updated.measurement.publishMqtt = false;
     }
     if (server.hasArg("sampleInterval"))
-      config.measurement.sampleIntervalSeconds = max(1, server.arg("sampleInterval").toInt());
+      updated.measurement.sampleIntervalSeconds = max(1, server.arg("sampleInterval").toInt());
     if (server.hasArg("publishHumidity"))
-      config.measurement.humidity = server.arg("publishHumidity") == "on";
+      updated.measurement.humidity = server.arg("publishHumidity") == "on";
     if (server.hasArg("publishTemperature")) {
-      config.measurement.temperature = server.arg("publishTemperature") == "on";
+      updated.measurement.temperature = server.arg("publishTemperature") == "on";
     } else {
-      config.measurement.temperature = false;
+      updated.measurement.temperature = false;
     }
     if (server.hasArg("publishPressure")) {
-      config.measurement.pressure = server.arg("publishPressure") == "on";
+      updated.measurement.pressure = server.arg("publishPressure") == "on";
     } else {
-      config.measurement.pressure = false;
+      updated.measurement.pressure = false;
     }
     if (server.hasArg("publishGasResistance")) {
-      config.measurement.gasResistance = server.arg("publishGasResistance") == "on";
+      updated.measurement.gasResistance = server.arg("publishGasResistance") == "on";
     } else {
-      config.measurement.gasResistance = false;
+      updated.measurement.gasResistance = false;
     }
 
     if (server.hasArg("publishURL"))
-      safeCopy(config.httpPost.url, sizeof(config.httpPost.url), server.arg("publishURL"));
+      safeCopy(updated.httpPost.url, sizeof(updated.httpPost.url), server.arg("publishURL"));
     if (server.hasArg("publishingUsername"))
-      safeCopy(config.httpPost.username, sizeof(config.httpPost.username),
+      safeCopy(updated.httpPost.username, sizeof(updated.httpPost.username),
                server.arg("publishingUsername"));
     if (server.hasArg("publishingPassword") && !server.arg("publishingPassword").isEmpty())
-      safeCopy(config.httpPost.password, sizeof(config.httpPost.password),
+      safeCopy(updated.httpPost.password, sizeof(updated.httpPost.password),
                server.arg("publishingPassword"));
 
-    if (server.hasArg("mqttBrokerAddress"))
-      safeCopy(config.mqtt.broker, sizeof(config.mqtt.broker), server.arg("mqttBrokerAddress"));
-    if (server.hasArg("mqttUsername"))
-      safeCopy(config.mqtt.username, sizeof(config.mqtt.username), server.arg("mqttUsername"));
-    if (server.hasArg("mqttPassword"))
-      safeCopy(config.mqtt.password, sizeof(config.mqtt.password), server.arg("mqttPassword"));
-    if (server.hasArg("mqttPublishTopic"))
-      safeCopy(config.mqtt.producerTopic, sizeof(config.mqtt.producerTopic),
-               server.arg("mqttPublishTopic"));
-    if (server.hasArg("mqttListenerTopic"))
-      safeCopy(config.mqtt.listenerTopic, sizeof(config.mqtt.listenerTopic),
-               server.arg("mqttListenerTopic"));
-
-    if (server.hasArg("mqttPort")) {
-      int p = server.arg("mqttPort").toInt();
-      if (p >= 1 && p <= 65535) config.mqtt.port = p;
-    }
-
     if (server.hasArg("useNTP")) {
-      config.ntp.useNTP = server.arg("useNTP") == "on";
+      updated.ntp.useNTP = server.arg("useNTP") == "on";
     } else {
-      config.ntp.useNTP = false;
+      updated.ntp.useNTP = false;
     }
-    if (server.hasArg("NTPOffset")) config.ntp.NTPOffset = server.arg("NTPOffset").toInt();
+    if (server.hasArg("NTPOffset")) updated.ntp.NTPOffset = server.arg("NTPOffset").toInt();
     if (server.hasArg("NTPPoolURL"))
-      safeCopy(config.ntp.NTPPoolURL, sizeof(config.ntp.NTPPoolURL), server.arg("NTPPoolURL"));
+      safeCopy(updated.ntp.NTPPoolURL, sizeof(updated.ntp.NTPPoolURL), server.arg("NTPPoolURL"));
 
     if (server.hasArg("serverPort")) {
       int p = server.arg("serverPort").toInt();
-      if (p >= 1 && p <= 65535) config.server.port = p;
+      if (p >= 1 && p <= 65535) updated.server.port = p;
     }
 
-    config.measurement.gasResistance = checkbox("sampleVoc");
-    config.measurement.humidity = checkbox("sampleHumidity");
-    config.measurement.pressure = checkbox("samplePressure");
-    config.measurement.temperature = checkbox("sampleTemperature");
+    updated.measurement.gasResistance = checkbox("sampleVoc");
+    updated.measurement.humidity = checkbox("sampleHumidity");
+    updated.measurement.pressure = checkbox("samplePressure");
+    updated.measurement.temperature = checkbox("sampleTemperature");
 
-    if (!configStore.save(config)) Serial.println("Failed to save configuration");
+    if (!configStore.save(updated)) {
+      server.send(500, "text/plain", "Failed to persist settings; active configuration unchanged");
+      return;
+    }
 
     server.send(200, "text/html",
                 "<html><body><h2>Settings saved</h2><p>Rebooting...</p></body></html>");
@@ -265,12 +277,13 @@ static void handleRoot() {
 <label>Push password <input name=publishingPassword id=publishingPassword type=password></label>
 </div>
 <div class=card>
-<label>MQTT broker <input name=mqttBrokerAddress id=mqttBrokerAddress ></label>
-<label>MQTT port <input name=mqttPort id=mqttPort value=1883></label>
-<label>Username <input name=mqttUsername id=mqttUsername></label>
-<label>Password <input name=mqttPassword id=mqttPassword type=password></label>
-<label>Publishing topic <input name=mqttPublishTopic id=mqttPublishTopic></label>
-<label>Listener topic <input name=mqttListenerTopic id=mqttListenerTopic></label>
+<label>MQTT broker host <input name=mqttBrokerAddress id=mqttBrokerAddress maxlength=199></label>
+<label>MQTT port <input name=mqttPort id=mqttPort type=number min=1 max=65535 value=1883></label>
+<label>Username <input name=mqttUsername id=mqttUsername maxlength=99></label>
+<label>Password (blank keeps saved secret) <input name=mqttPassword id=mqttPassword type=password maxlength=63 autocomplete=new-password></label>
+<label>Client ID (exact username:vGENERATION from account metadata; blank for legacy) <input name=mqttClientId id=mqttClientId maxlength=121></label>
+<label>Publishing topic (one concrete topic) <input name=mqttPublishTopic id=mqttPublishTopic maxlength=79></label>
+<label>Listener topic (leave empty for Home Monitor) <input name=mqttListenerTopic id=mqttListenerTopic maxlength=79></label>
 </div>
 <div class=card>
 <label>NTP enabled <input type=checkbox name=useNTP id=useNTP checked></label>
@@ -376,18 +389,14 @@ static void handleSettings() {
       jsonEscape(config.httpPost.username) + "\"," + "\"publishingPassword\":\"" +
       jsonEscape(config.httpPost.password) + "\"," +
 
-      "\"mqttBrokerAddress\":\"" + jsonEscape(config.mqtt.broker) + "\"," +
-      "\"mqttPort\":" + config.mqtt.port + "," + "\"mqttUsername\":\"" +
-      jsonEscape(config.mqtt.username) + "\"," + "\"mqttPassword\":\"" +
-      jsonEscape(config.mqtt.password) + "\"," + "\"mqttPublishTopic\":\"" +
-      jsonEscape(config.mqtt.producerTopic) + "\"," + "\"mqttListenerTopic\":\"" +
-      jsonEscape(config.mqtt.listenerTopic) + "\"," +
+      mqttSettingsJson(config.mqtt) + "," +
 
       "\"useNTP\":" + String(config.ntp.useNTP ? "true" : "false") + "," +
       "\"NTPOffset\":" + String(config.ntp.NTPOffset) + "," + "\"NTPPoolURL\":\"" +
       jsonEscape(config.ntp.NTPPoolURL) + "\"," +
 
       "\"apIP\":\"" + ap + "\"" + "}";
+  server.sendHeader("Cache-Control", "no-store");
   server.send(200, "application/json", s);
 }
 
@@ -579,15 +588,12 @@ void loadConfiguration() {
 
     delay(500);
   }
-  /* Make sure that when configuration is not correctly
-     loaded we reset to factory defaults.
-  */
   if (!configStore.load(config)) {
     configStore.factoryDefaults(config);
-    configStore.save(config);
+    Serial.println("Configuration unavailable; using RAM defaults, EEPROM NOT overwritten");
+  } else if (configStore.wasMigrated()) {
+    Serial.println("V3 configuration migrated in RAM; explicit Save will persist V4");
   }
-
-  configStore.load(config);
 }
 
 void setupWiFi() {

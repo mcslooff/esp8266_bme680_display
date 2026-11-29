@@ -22,6 +22,7 @@ class MqttPublisher {
   AsyncMqttClient& client_;
   const MqttConfiguration& cfg_;
   Logger& log_;
+  String defaultClientId_;
   State state_ = State::Disconnected;
   uint32_t attemptStartedAt_ = 0;
   uint32_t retryStartedAt_ = 0;

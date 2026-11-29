@@ -20,7 +20,10 @@ The original HTTP endpoints remain available:
 - `/nodemcu.js`
 - `/status/json`
 
-The legacy configuration format at EEPROM offset 0/2 is detected and migrated to the v2 configuration format.
+EEPROM V3 settings are CRC-checked and migrated in RAM to V4 without discarding
+installation settings; an explicit settings Save persists V4. Unknown or corrupt
+layouts are not automatically overwritten. See the
+[MQTT configuration and EEPROM migration guide](docs/home-monitor-mqtt.md).
 
 ## Important changes
 - No `exit(1)` from application code.
@@ -129,6 +132,10 @@ fields plus failure/no-partial-publication behavior. No new JSON dependency or
 persisted format is introduced.
 
 ## MQTT recovery
+
+For Home Monitor per-device accounts, client IDs, topic limits and rotation,
+follow [the cutover preparation guide](docs/home-monitor-mqtt.md). Physical
+compatibility verification is still required before cutover.
 
 MQTT uses `AsyncMqttClient` 0.9.0 and the ESP8266-specific `ESPAsyncTCP` 2.0.0.
 DNS, TCP connection and MQTT handshaking are asynchronous; `MqttPublisher`

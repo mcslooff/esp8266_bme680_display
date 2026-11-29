@@ -61,6 +61,13 @@ behavior; follow [the migration/device checklist](../../docs/littlefs-migration.
 
 ## Device outage/recovery smoke check
 
+MQTT settings/EEPROM regressions use synthetic accounts and in-memory EEPROM:
+V3 migration without writes, CRC/unsupported-image rejection, V4 persistence and
+commit failure, 79-byte topics, explicit client IDs, coherent rotation, redacted
+settings JSON, reconnect and no subscription for publish-only accounts. See the
+[Home Monitor hardware checklist](../../docs/home-monitor-mqtt.md) for the
+remaining permitted-operation tests; host success is not cutover approval.
+
 After explicitly authorizing/uploading the new firmware:
 
 1. Confirm the ESP has a WiFi IP and measurements reach the Java application's
