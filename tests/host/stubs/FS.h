@@ -6,6 +6,15 @@
 
 enum SeekMode { SeekSet };
 
+class FSConfig {
+ public:
+  bool autoFormat = true;
+  FSConfig& setAutoFormat(bool enabled) {
+    autoFormat = enabled;
+    return *this;
+  }
+};
+
 class File {
  public:
   std::shared_ptr<std::string> bytes;
@@ -42,10 +51,28 @@ class FS {
   std::map<std::string, std::shared_ptr<std::string>> files;
   size_t readCount = 0, writeLimit = std::numeric_limits<size_t>::max();
   bool failOpen = false, failRemove = false;
-  bool exists(const char* name) const { return files.count(name); }
+  bool failMount = false, failConfig = false, mounted = true, autoFormat = true;
+  size_t beginCalls = 0, formatCalls = 0;
+  bool setConfig(const FSConfig& config) {
+    if (failConfig || mounted) return false;
+    autoFormat = config.autoFormat;
+    return true;
+  }
+  bool begin() {
+    ++beginCalls;
+    mounted = !failMount;
+    if (!mounted && autoFormat) {
+      ++formatCalls;
+      files.clear();
+      mounted = true;
+    }
+    return mounted;
+  }
+  void end() { mounted = false; }
+  bool exists(const char* name) const { return mounted && files.count(name); }
   File open(const char* name, const char* mode) {
     File file;
-    if (failOpen || (*mode == 'r' && !exists(name))) return file;
+    if (!mounted || failOpen || (*mode == 'r' && !exists(name))) return file;
     if (!exists(name)) files[name] = std::make_shared<std::string>();
     file.bytes = files[name];
     file.position = *mode == 'a' ? file.size() : 0;
@@ -54,7 +81,7 @@ class FS {
     return file;
   }
   bool remove(const char* name) {
-    if (failRemove) return false;
+    if (!mounted || failRemove) return false;
     return files.erase(name) != 0;
   }
   void seed(const std::string& text) { files["buffer.json"] = std::make_shared<std::string>(text); }

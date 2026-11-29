@@ -28,7 +28,9 @@ The legacy configuration format at EEPROM offset 0/2 is detected and migrated to
 - Measurement storage is a real ring buffer with a valid sample count.
 - `millis()` scheduling is rollover-safe.
 - HTTP requests have timeouts.
-- Failed push measurements are buffered in SPIFFS and retried.
+- Failed push measurements are buffered in LittleFS and retried. Existing devices
+  require the [safe filesystem migration procedure](docs/littlefs-migration.md)
+  before switching; boot never automatically formats a failed mount.
 - Battery percentage is calculated consistently using 2.78..3.78 V as the legacy intended range.
 - The BME680 temperature correction is -3.1 C (#16), adjusted from -4.0 C after
   a calibrated thermometer read 19.0 C while the corrected sensor read 18.1 C.
@@ -135,7 +137,7 @@ delays. Failed attempts back off for 5, 10, 20, 40, 80, 160 and at most 300
 seconds; a successful connection resets the delay. Pending attempts time out
 after 30 seconds, and attempts wait until WiFi is connected.
 
-Publishing fails immediately when disconnected, allowing the SPIFFS buffer
+Publishing fails immediately when disconnected, allowing the LittleFS buffer
 path to retain the measurement. Buffered replay advances from the main loop.
 Either enabled transport succeeding remains sufficient;
 a disabled transport no longer masks a failure of the other one.

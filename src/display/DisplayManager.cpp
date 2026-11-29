@@ -1,5 +1,5 @@
 #include "DisplayManager.h"
-#include <FS.h>
+#include <LittleFS.h>
 #include <time.h>
 
 static const uint8_t degree_icon[8] = {0x40, 0xA0, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00};
@@ -37,7 +37,7 @@ void DisplayManager::prev() {
 }
 void DisplayManager::addConnectionScreen() {}
 void DisplayManager::addDateTimeScreen() {}
-void DisplayManager::addSpiffsScreen() {}
+void DisplayManager::addFilesystemScreen() {}
 
 void DisplayManager::update() {
   if (!on_) return;
@@ -198,11 +198,11 @@ void DisplayManager::datetime() {
   display_.setCursor(2, 21);
   display_.printf("%02d:%02d:%02d", ti->tm_hour, ti->tm_min, ti->tm_sec);
 }
-void DisplayManager::spiffs() {
+void DisplayManager::filesystem() {
   display_.clearDisplay();
   FSInfo f{};
-  if (!::SPIFFS.info(f)) {
-    text("SPIFFS error", 30, 12);
+  if (!LittleFS.info(f)) {
+    text("LittleFS error", 20, 12);
     return;
   }
   float p = f.totalBytes ? 100.0f * f.usedBytes / f.totalBytes : 0;
@@ -241,8 +241,8 @@ void DisplayManager::render() {
     case DATETIME:
       datetime();
       break;
-    case SPIFFS:
-      spiffs();
+    case FILESYSTEM:
+      filesystem();
       break;
     default:
       last();

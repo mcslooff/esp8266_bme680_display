@@ -18,6 +18,7 @@
 #include "src/config/ConfigManager.h"
 #include "src/model/Measurement.h"
 #include "src/storage/MeasurementStore.h"
+#include "src/storage/MeasurementFilesystem.h"
 #include "src/sensor/BME680Sensor.h"
 #include "src/battery/BatteryMonitor.h"
 #include "src/display/DisplayManager.h"
@@ -56,7 +57,7 @@ MeasurementJsonSerializer measurementSerializer(
     {measurementDeviceId, config.station.hostname, config.measurement.temperature,
      config.measurement.pressure, config.measurement.humidity, config.measurement.gasResistance});
 Publisher publisher(config.measurement, measurementSerializer, mqttPublisher, httpPublisher);
-BufferedPublisher bufferedPublisher(publisher, measurementSerializer, SPIFFS, config.measurement,
+BufferedPublisher bufferedPublisher(publisher, measurementSerializer, LittleFS, config.measurement,
                                     logger);
 
 uint32_t lastSampleMillis = 0;
@@ -613,10 +614,13 @@ void setupBme680() {
   }
 }
 
-void setupSPIFFS() {
-  // Setup SPIFFS
-  if (!SPIFFS.begin()) {
-    logger.error("SPIFFS init failed\n");
+void setupFilesystem() {
+  if (!mountMeasurementFilesystem(LittleFS)) {
+    logger.error(
+        "LittleFS mount failed; NOT formatted. Offline migration/recovery required; "
+        "measurement buffering unavailable\n");
+  } else {
+    logger.info("LittleFS mounted (automatic formatting disabled)\n");
   }
 }
 
@@ -669,12 +673,12 @@ void setup() {
   setupWiFi();
   setupNTP();
   setupBme680();
-  setupSPIFFS();
+  logger.setLogLevel(LOG_INFO);
+  setupFilesystem();
   setupAPI();
   setupMqtt();
   // Set last sample timestamp to now so first sample is delayed with sample-interval seconds.
   lastSampleMillis = millis() - ((uint32_t)config.measurement.sampleIntervalSeconds * 1000UL);
-  logger.setLogLevel(LOG_INFO);
 }
 
 void loop() {
