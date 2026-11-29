@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cctype>
 #include <cstdint>
+#include <cstdlib>
 #include <cstdio>
 #include <iomanip>
 #include <sstream>
@@ -38,6 +39,12 @@ class String {
     value_ = out.str();
   }
   size_t length() const { return value_.size(); }
+  String substring(unsigned int begin, unsigned int end) const {
+    if (begin > end) std::swap(begin, end);
+    if (begin >= value_.size()) return String();
+    return value_.substr(begin, std::min<size_t>(end, value_.size()) - begin);
+  }
+  long toInt() const { return std::atol(value_.c_str()); }
   const char* c_str() const { return value_.c_str(); }
   char operator[](size_t index) const { return value_[index]; }
   bool reserve(size_t size) {

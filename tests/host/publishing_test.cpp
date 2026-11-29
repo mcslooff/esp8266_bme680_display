@@ -264,6 +264,8 @@ void bufferingAndSuccessRules() {
 }
 
 int main() {
+  extern void ipv4ParserTests();
+  ipv4ParserTests();
   extern void sensorTests();
   sensorTests();
   transportModes();
