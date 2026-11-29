@@ -48,6 +48,11 @@ They check that the firmware's default correction converts a raw 22.1 C to
 unchanged. This does not replace comparison with a calibrated thermometer on
 the device under stable conditions after deployment.
 
+IPv4 parser regressions compile the production parser with warnings as errors.
+They cover boundary addresses, ordinary addresses and leading zeros, and reject
+empty segments, wrong segment counts, nonnumeric characters and octets above 255.
+Rejected input must leave the output address unchanged.
+
 ## Device outage/recovery smoke check
 
 After explicitly authorizing/uploading the new firmware:
