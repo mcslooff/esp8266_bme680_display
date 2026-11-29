@@ -22,7 +22,7 @@ class DisplayManager {
   void prev();
   void addConnectionScreen();
   void addDateTimeScreen();
-  void addSpiffsScreen();
+  void addFilesystemScreen();
   void setLogoTime(uint32_t ms) { logoTime_ = ms; }
   void setAutoOffTime(uint32_t ms) { sleepTime_ = ms; }
 
@@ -37,7 +37,7 @@ class DisplayManager {
     BATGRAPH,
     CONNECTION,
     DATETIME,
-    SPIFFS,
+    FILESYSTEM,
     SCREEN_COUNT
   };
   Adafruit_SSD1306& display_;
@@ -57,7 +57,7 @@ class DisplayManager {
   void graph(uint8_t type);
   void connection();
   void datetime();
-  void spiffs();
+  void filesystem();
   void text(const char* s, int x, int y);
   void grid(int h, int v);
   void bar(int x, int y, int w, int h, float pct);

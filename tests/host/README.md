@@ -53,6 +53,12 @@ They cover boundary addresses, ordinary addresses and leading zeros, and reject
 empty segments, wrong segment counts, nonnumeric characters and octets above 255.
 Rejected input must leave the output address unchanged.
 
+Filesystem regressions check that mount failures and repeated boots never format
+or change a retained buffer, failed configuration prevents mounting, unavailable
+storage rejects appends, and a converted non-empty buffer replays across reboot.
+The filesystem fake cannot prove real flash-format compatibility or power-loss
+behavior; follow [the migration/device checklist](../../docs/littlefs-migration.md).
+
 ## Device outage/recovery smoke check
 
 After explicitly authorizing/uploading the new firmware:
